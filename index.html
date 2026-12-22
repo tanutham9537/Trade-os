@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TradeWatch - สมุดบันทึกการเทรดสไตล์สมาร์ทวอช</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Prompt & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Prompt', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* ซ่อน Scrollbar ให้เหมือนหน้าจอสมาร์ทวอช */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* แอนิเมชันวงแหวน Activity Ring */
+        .ring-progress {
+            transition: stroke-dashoffset 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+        }
+
+        /* เอฟเฟคไฟ RGB รอบตัวเรือนแบบลมหายใจ (Breathing Effect) */
+        :root {
+            --rgb-glow-color: 16, 185, 129; /* เริ่มต้นสีเขียวมรกต */
+        }
+
+        @keyframes breathing-glow {
+            0%, 100% {
+                box-shadow: 0 0 18px 1px rgba(var(--rgb-glow-color), 0.2),
+                            0 0 35px 2px rgba(var(--rgb-glow-color), 0.1),
+                            inset 0 1px 2px rgba(255, 255, 255, 0.15);
+                border-color: rgba(var(--rgb-glow-color), 0.35);
+            }
+            50% {
+                box-shadow: 0 0 40px 6px rgba(var(--rgb-glow-color), 0.65),
+                            0 0 85px 12px rgba(var(--rgb-glow-color), 0.35),
+                            inset 0 1px 2px rgba(255, 255, 255, 0.25);
+                border-color: rgba(var(--rgb-glow-color), 0.9);
+            }
+        }
+
+        .watch-rgb-glow {
+            animation: breathing-glow 3.5s ease-in-out infinite;
+            transition: border-color 0.4s ease;
+        }
+
+        /* โหมดสีรุ้ง RGB หมุนเปลี่ยนสีอัตโนมัติ */
+        @keyframes breathing-rainbow {
+            0% {
+                box-shadow: 0 0 22px 2px rgba(244, 63, 94, 0.35), 0 0 45px 4px rgba(244, 63, 94, 0.15);
+                border-color: rgba(244, 63, 94, 0.6);
+            }
+            25% {
+                box-shadow: 0 0 45px 7px rgba(59, 130, 246, 0.7), 0 0 90px 14px rgba(59, 130, 246, 0.35);
+                border-color: rgba(59, 130, 246, 0.95);
+            }
+            50% {
+                box-shadow: 0 0 22px 2px rgba(16, 185, 129, 0.35), 0 0 45px 4px rgba(16, 185, 129, 0.15);
+                border-color: rgba(16, 185, 129, 0.6);
+            }
+            75% {
+                box-shadow: 0 0 45px 7px rgba(168, 85, 247, 0.7), 0 0 90px 14px rgba(168, 85, 247, 0.35);
+                border-color: rgba(168, 85, 247, 0.95);
+            }
+            100% {
+                box-shadow: 0 0 22px 2px rgba(244, 63, 94, 0.35), 0 0 45px 4px rgba(244, 63, 94, 0.15);
+                border-color: rgba(244, 63, 94, 0.6);
+            }
+        }
+
+        .watch-rgb-rainbow {
+            animation: breathing-rainbow 6s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="bg-neutral-950 text-white min-h-screen flex items-center justify-center p-4 selection:bg-emerald-500/30">
+
+    <!-- กรอบตัวเรือนสมาร์ทวอช (Smartwatch Case) -->
+    <div id="watch-case" class="relative w-full max-w-[380px] bg-neutral-900 rounded-[52px] p-3 border-[3px] border-neutral-800 watch-rgb-glow">
+        
+        <!-- ปุ่มเม็ดมะยม (Digital Crown) ด้านขวา -->
+        <button onclick="openModal()" title="เพิ่มรายการเทรด" class="hidden sm:flex flex-col items-center justify-center absolute -right-[14px] top-24 w-3 h-14 bg-gradient-to-b from-neutral-700 via-neutral-600 to-neutral-800 rounded-r-lg border-y border-r border-neutral-500/40 shadow-lg active:scale-95 transition-transform cursor-pointer">
+            <div class="w-full h-[1px] bg-neutral-900/60 my-0.5"></div>
+            <div class="w-full h-[1px] bg-neutral-900/60 my-0.5"></div>
+            <div class="w-full h-[1px] bg-neutral-900/60 my-0.5"></div>
+            <div class="w-full h-[1px] bg-neutral-900/60 my-0.5"></div>
+        </button>
+        <!-- ปุ่มด้านข้าง (Side Button) -->
+        <button onclick="switchTab(currentTab === 'face' ? 'log' : 'face')" title="สลับหน้าจอ" class="hidden sm:block absolute -right-[11px] top-44 w-2 h-16 bg-neutral-800 rounded-r-md border-y border-r border-neutral-700 shadow-md active:scale-95 transition-transform cursor-pointer"></button>
+
+        <!-- หน้าจอ OLED สีดำสนิท (OLED Display) -->
+        <div class="bg-black rounded-[42px] h-[640px] max-h-[85vh] flex flex-col overflow-hidden relative border border-neutral-900">
+            
+            <!-- Status Bar ด้านบน -->
+            <header class="px-6 pt-4 pb-2 flex items-center justify-between text-xs font-mono text-neutral-400 shrink-0">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span class="font-sans font-semibold text-neutral-200 tracking-wide">TradeOS</span>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <!-- ปุ่มเปลี่ยนสีไฟ RGB ปุ่มเดียว -->
+                    <button onclick="cycleRgbColor()" id="rgb-btn" title="กดเพื่อเปลี่ยนสีไฟ RGB" class="flex items-center gap-1 px-2 py-0.5 rounded-full bg-neutral-900 border border-neutral-800 hover:border-neutral-600 active:scale-95 transition-all cursor-pointer">
+                        <span id="rgb-dot" class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+                        <span id="rgb-label" class="font-sans text-[10px] font-medium text-neutral-300">Green</span>
+                    </button>
+                    <div id="watch-clock" class="font-bold text-neutral-200">00:00</div>
+                </div>
+            </header>
+
+            <!-- หน้า 1: Watch Face (แดชบอร์ดสรุป PnL + วงแหวน) -->
+            <main id="view-face" class="flex-1 overflow-y-auto no-scrollbar px-5 pb-20 flex flex-col justify-between">
+                
+                <!-- วงแหวน Win Rate & Net PnL ตรงกลาง -->
+                <div class="relative flex flex-col items-center justify-center my-2 py-2">
+                    <div class="relative w-52 h-52 flex items-center justify-center">
+                        <!-- SVG Activity Ring -->
+                        <svg class="w-full h-full" viewBox="0 0 120 120">
+                            <!-- วงพื้นหลัง -->
+                            <circle cx="60" cy="60" r="50" fill="none" stroke="#171717" stroke-width="10" />
+                            <!-- วงความคืบหน้า Win Rate -->
+                            <circle id="ring-circle" cx="60" cy="60" r="50" fill="none" stroke="#34d399" stroke-width="10" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16" class="ring-progress" />
+                        </svg>
+                        
+                        <!-- ข้อมูลกลางวงแหวน -->
+                        <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
+                            <span class="text-[10px] uppercase tracking-widest text-neutral-400 font-semibold">NET PNL</span>
+                            <div id="stat-net-pnl" class="font-mono text-2xl font-extrabold tracking-tight text-white mt-0.5">$0</div>
+                            <div class="mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-neutral-900 border border-neutral-800">
+                                <span class="text-[10px] text-neutral-400">WIN</span>
+                                <span id="stat-win-rate" class="font-mono text-xs font-bold text-emerald-400">0%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- วิดเจ็ตสั้นๆ 2 ช่อง (Complications) -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="bg-neutral-900/90 border border-neutral-800/80 rounded-3xl p-3.5 flex flex-col justify-between">
+                        <div class="flex items-center justify-between text-neutral-400">
+                            <span class="text-[11px] font-medium">ออเดอร์</span>
+                            <i data-lucide="layers" class="w-3.5 h-3.5 text-cyan-400"></i>
+                        </div>
+                        <div class="mt-2">
+                            <div id="stat-total-trades" class="font-mono text-lg font-bold text-white">0</div>
+                            <div id="stat-wl-text" class="text-[10px] text-neutral-400">W:0 / L:0</div>
+                        </div>
+                    </div>
+
+                    <div class="bg-neutral-900/90 border border-neutral-800/80 rounded-3xl p-3.5 flex flex-col justify-between">
+                        <div class="flex items-center justify-between text-neutral-400">
+                            <span class="text-[11px] font-medium">ไม้ดีสุด</span>
+                            <i data-lucide="flame" class="w-3.5 h-3.5 text-amber-400"></i>
+                        </div>
+                        <div class="mt-2">
+                            <div id="stat-best-trade" class="font-mono text-lg font-bold text-emerald-400">$0</div>
+                            <div id="stat-worst-trade" class="text-[10px] text-rose-400 font-mono">แย่สุด: $0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- รายการล่าสุด 2 รายการ -->
+                <div class="mt-3">
+                    <div class="flex items-center justify-between px-1 mb-1.5">
+                        <span class="text-[11px] font-medium text-neutral-400">ล่าสุด</span>
+                        <button onclick="switchTab('log')" class="text-[11px] text-emerald-400 hover:underline">ดูทั้งหมด →</button>
+                    </div>
+                    <div id="recent-list" class="space-y-1.5">
+                        <!-- Inject recent 2 items -->
+                    </div>
+                </div>
+            </main>
+
+            <!-- หน้า 2: Trade Log (รายการประวัติทั้งหมด) -->
+            <main id="view-log" class="hidden flex-1 overflow-y-auto no-scrollbar px-4 pb-20">
+                <div class="flex items-center justify-between px-1 mb-3 mt-1">
+                    <h2 class="text-sm font-bold text-white">ประวัติการเทรด</h2>
+                    <button onclick="confirmClearAll()" class="text-[11px] text-rose-400 hover:text-rose-300">ล้างทั้งหมด</button>
+                </div>
+
+                <div id="full-trade-list" class="space-y-2">
+                    <!-- Inject all items -->
+                </div>
+
+                <div id="empty-state" class="hidden py-14 text-center">
+                    <p class="text-xs text-neutral-500">ยังไม่มีรายการบันทึก</p>
+                    <button onclick="loadSampleData()" class="mt-3 px-3 py-1.5 rounded-full bg-neutral-900 border border-neutral-800 text-[11px] text-emerald-400">โหลดข้อมูลตัวอย่าง</button>
+                </div>
+            </main>
+
+            <!-- แถบปุ่มควบคุมด้านล่าง (Bottom Dock) -->
+            <footer class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black via-black/95 to-transparent pt-4 pb-4 px-6 flex items-center justify-between">
+                <button id="nav-face" onclick="switchTab('face')" class="p-2.5 rounded-full bg-neutral-800 text-white transition-colors">
+                    <i data-lucide="watch" class="w-5 h-5"></i>
+                </button>
+
+                <!-- ปุ่มบวกขนาดใหญ่ตรงกลาง -->
+                <button onclick="openModal()" class="flex items-center gap-1.5 px-5 py-3 rounded-full bg-emerald-400 hover:bg-emerald-300 text-black font-bold text-sm shadow-[0_0_20px_rgba(52,211,153,0.4)] active:scale-95 transition-all">
+                    <i data-lucide="plus" class="w-5 h-5 stroke-[2.5]"></i>
+                    <span>บันทึก</span>
+                </button>
+
+                <button id="nav-log" onclick="switchTab('log')" class="p-2.5 rounded-full bg-neutral-900 text-neutral-400 hover:text-white transition-colors">
+                    <i data-lucide="list" class="w-5 h-5"></i>
+                </button>
+            </footer>
+
+            <!-- หน้าต่างบันทึกแบบสั้นสุดๆ (Quick Entry Sheet ภายในจอวอช) -->
+            <div id="trade-modal" class="hidden absolute inset-0 z-30 bg-black/95 backdrop-blur-md flex flex-col justify-between p-5 animate-fade-in">
+                <div class="flex items-center justify-between">
+                    <span class="text-sm font-bold text-white">บันทึกไม้ใหม่</span>
+                    <button onclick="closeModal()" class="p-1.5 rounded-full bg-neutral-800 text-neutral-400 hover:text-white">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <form id="trade-form" onsubmit="handleFormSubmit(event)" class="space-y-3.5 my-auto">
+                    <!-- คู่เงิน / สินทรัพย์ + ปุ่มเลือกด่วน -->
+                    <div>
+                        <input type="text" id="trade-symbol" required placeholder="คู่เงิน เช่น XAUUSD" class="w-full px-4 py-3 bg-neutral-900 border border-neutral-800 rounded-2xl text-sm font-bold text-white uppercase text-center placeholder-neutral-600 focus:outline-none focus:border-emerald-400">
+                        <div class="flex justify-center gap-1.5 mt-2">
+                            <button type="button" onclick="setSymbol('XAUUSD')" class="px-2.5 py-1 rounded-full bg-neutral-900 border border-neutral-800 text-[10px] text-neutral-300 hover:border-emerald-400">XAUUSD</button>
+                            <button type="button" onclick="setSymbol('BTCUSDT')" class="px-2.5 py-1 rounded-full bg-neutral-900 border border-neutral-800 text-[10px] text-neutral-300 hover:border-emerald-400">BTCUSDT</button>
+                            <button type="button" onclick="setSymbol('EURUSD')" class="px-2.5 py-1 rounded-full bg-neutral-900 border border-neutral-800 text-[10px] text-neutral-300 hover:border-emerald-400">EURUSD</button>
+                        </div>
+                    </div>
+
+                    <!-- เลือกฝั่ง Buy / Sell -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="trade-side" value="LONG" checked class="peer sr-only">
+                            <div class="py-2.5 text-center text-xs font-bold rounded-2xl border border-neutral-800 bg-neutral-900 text-neutral-400 peer-checked:bg-emerald-500/20 peer-checked:border-emerald-400 peer-checked:text-emerald-400 transition-all">
+                                BUY / LONG
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="trade-side" value="SHORT" class="peer sr-only">
+                            <div class="py-2.5 text-center text-xs font-bold rounded-2xl border border-neutral-800 bg-neutral-900 text-neutral-400 peer-checked:bg-rose-500/20 peer-checked:border-rose-400 peer-checked:text-rose-400 transition-all">
+                                SELL / SHORT
+                            </div>
+                        </label>
+                    </div>
+
+                    <!-- ใส่จำนวนเงิน PnL -->
+                    <div>
+                        <div class="relative">
+                            <input type="number" step="any" id="trade-pnl" required placeholder="กำไร/ขาดทุน ($)" class="w-full px-4 py-3.5 bg-neutral-900 border border-neutral-800 rounded-2xl font-mono text-lg font-bold text-white text-center placeholder-neutral-600 focus:outline-none focus:border-emerald-400">
+                        </div>
+                        <p class="text-[10px] text-center text-neutral-500 mt-1">ใส่ <span class="text-rose-400">-</span> นำหน้าถ้าขาดทุน เช่น -50</p>
+                    </div>
+
+                    <button type="submit" class="w-full py-3.5 rounded-full bg-emerald-400 hover:bg-emerald-300 text-black font-bold text-sm shadow-lg shadow-emerald-500/20 active:scale-95 transition-all">
+                        บันทึกผลลัพธ์
+                    </button>
+                </form>
+
+                <div class="h-2"></div>
+            </div>
+
+            <!-- หน้าต่างยืนยันการลบ (ภายในจอวอช) -->
+            <div id="confirm-modal" class="hidden absolute inset-0 z-40 bg-black/95 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+                <div class="w-12 h-12 rounded-full bg-rose-500/20 text-rose-400 flex items-center justify-center mb-3">
+                    <i data-lucide="trash-2" class="w-6 h-6"></i>
+                </div>
+                <h3 id="confirm-title" class="text-sm font-bold text-white">ลบรายการนี้?</h3>
+                <p id="confirm-desc" class="text-xs text-neutral-400 mt-1 mb-5">ไม่สามารถกู้คืนข้อมูลได้</p>
+                <div class="flex gap-2 w-full">
+                    <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-full bg-neutral-800 text-xs font-semibold text-neutral-300">ยกเลิก</button>
+                    <button id="confirm-action-btn" class="flex-1 py-2.5 rounded-full bg-rose-500 text-xs font-semibold text-white">ลบเลย</button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'tradewatch_data_v1';
+        let trades = [];
+        let currentTab = 'face';
+        let pendingConfirmCallback = null;
+
+        const sampleTrades = [
+            { id: '1', date: '2026-12-20', symbol: 'XAUUSD', side: 'LONG', pnl: 145 },
+            { id: '2', date: '2026-12-21', symbol: 'BTCUSDT', side: 'SHORT', pnl: -60 },
+            { id: '3', date: '2026-12-22', symbol: 'EURUSD', side: 'LONG', pnl: 95 },
+            { id: '4', date: '2026-12-23', symbol: 'XAUUSD', side: 'LONG', pnl: 210 }
+        ];
+
+        // อัปเดตนาฬิกาบนหน้าปัด
+        function updateClock() {
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            document.getElementById('watch-clock').textContent = `${hh}:${mm}`;
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            updateClock();
+            setInterval(updateClock, 1000);
+
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                trades = raw ? JSON.parse(raw) : [...sampleTrades];
+                if (!raw) saveData();
+            } catch (e) {
+                trades = [...sampleTrades];
+            }
+
+            renderApp();
+            lucide.createIcons();
+        });
+
+        function saveData() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(trades));
+        }
+
+        function formatCompactCurrency(val) {
+            const num = Number(val) || 0;
+            const sign = num > 0 ? '+' : num < 0 ? '-' : '';
+            const abs = Math.abs(num);
+            if (abs >= 10000) {
+                return `${sign}$${(abs / 1000).toFixed(1)}k`;
+            }
+            return `${sign}$${abs.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+        }
+
+        // สลับหน้าจอระหว่าง หน้าปัด (face) และ ประวัติ (log)
+        function switchTab(tab) {
+            currentTab = tab;
+            const viewFace = document.getElementById('view-face');
+            const viewLog = document.getElementById('view-log');
+            const navFace = document.getElementById('nav-face');
+            const navLog = document.getElementById('nav-log');
+
+            if (tab === 'face') {
+                viewFace.classList.remove('hidden');
+                viewLog.classList.add('hidden');
+                navFace.className = 'p-2.5 rounded-full bg-neutral-800 text-white transition-colors';
+                navLog.className = 'p-2.5 rounded-full bg-neutral-900 text-neutral-400 hover:text-white transition-colors';
+            } else {
+                viewFace.classList.add('hidden');
+                viewLog.classList.remove('hidden');
+                navLog.className = 'p-2.5 rounded-full bg-neutral-800 text-white transition-colors';
+                navFace.className = 'p-2.5 rounded-full bg-neutral-900 text-neutral-400 hover:text-white transition-colors';
+            }
+        }
+
+        function renderApp() {
+            const total = trades.length;
+            let netPnl = 0;
+            let wins = 0;
+            let losses = 0;
+            let best = 0;
+            let worst = 0;
+
+            trades.forEach((t, idx) => {
+                const pnl = Number(t.pnl) || 0;
+                netPnl += pnl;
+                if (pnl > 0) wins++;
+                else if (pnl < 0) losses++;
+                if (idx === 0 || pnl > best) best = pnl;
+                if (idx === 0 || pnl < worst) worst = pnl;
+            });
+
+            const winRate = total > 0 ? Math.round((wins / total) * 100) : 0;
+
+            // อัปเดตตัวเลขกลางวงแหวน
+            const netEl = document.getElementById('stat-net-pnl');
+            netEl.textContent = formatCompactCurrency(netPnl);
+            netEl.className = `font-mono text-2xl font-extrabold tracking-tight mt-0.5 ${netPnl > 0 ? 'text-emerald-400' : netPnl < 0 ? 'text-rose-400' : 'text-white'}`;
+
+            const wrEl = document.getElementById('stat-win-rate');
+            wrEl.textContent = `${winRate}%`;
+            wrEl.className = `font-mono text-xs font-bold ${winRate >= 50 ? 'text-emerald-400' : 'text-amber-400'}`;
+
+            // อัปเดตวงแหวน SVG (เส้นรอบวง r=50 คือ 314.16)
+            const circumference = 314.16;
+            const offset = circumference - (winRate / 100) * circumference;
+            const ringCircle = document.getElementById('ring-circle');
+            ringCircle.style.strokeDashoffset = offset;
+            ringCircle.style.stroke = netPnl < 0 ? '#fb7185' : '#34d399';
+
+            // อัปเดต Complication Cards
+            document.getElementById('stat-total-trades').textContent = total;
+            document.getElementById('stat-wl-text').textContent = `W:${wins} / L:${losses}`;
+            document.getElementById('stat-best-trade').textContent = total > 0 ? formatCompactCurrency(best) : '$0';
+            document.getElementById('stat-worst-trade').textContent = `แย่สุด: ${total > 0 ? formatCompactCurrency(worst) : '$0'}`;
+
+            // เรียงรายการใหม่สุดขึ้นก่อน
+            const reversed = [...trades].reverse();
+
+            // รายการล่าสุด 2 อันบนหน้าปัด
+            const recentEl = document.getElementById('recent-list');
+            if (reversed.length === 0) {
+                recentEl.innerHTML = `<div class="text-center py-3 text-[11px] text-neutral-500 bg-neutral-900/50 rounded-2xl">กดปุ่ม + เพื่อเริ่มบันทึก</div>`;
+            } else {
+                recentEl.innerHTML = reversed.slice(0, 2).map(t => createTradePill(t, false)).join('');
+            }
+
+            // รายการทั้งหมดในหน้า Log
+            const fullListEl = document.getElementById('full-trade-list');
+            const emptyEl = document.getElementById('empty-state');
+            if (reversed.length === 0) {
+                fullListEl.innerHTML = '';
+                emptyEl.classList.remove('hidden');
+            } else {
+                emptyEl.classList.add('hidden');
+                fullListEl.innerHTML = reversed.map(t => createTradePill(t, true)).join('');
+            }
+
+            lucide.createIcons();
+        }
+
+        function createTradePill(t, showDelete) {
+            const isWin = t.pnl > 0;
+            const isLoss = t.pnl < 0;
+            const pnlColor = isWin ? 'text-emerald-400' : isLoss ? 'text-rose-400' : 'text-neutral-300';
+            const dotColor = t.side === 'LONG' ? 'bg-emerald-400' : 'bg-rose-400';
+
+            return `
+                <div class="flex items-center justify-between bg-neutral-900/90 border border-neutral-800/80 rounded-2xl px-3.5 py-2.5">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-2 h-2 rounded-full ${dotColor}"></span>
+                        <div>
+                            <div class="text-xs font-bold text-white leading-tight">${escapeHtml(t.symbol)}</div>
+                            <div class="text-[10px] text-neutral-500">${t.side} • ${t.date.slice(5)}</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="font-mono text-xs font-bold ${pnlColor}">${formatCompactCurrency(t.pnl)}</span>
+                        ${showDelete ? `
+                            <button onclick="confirmDeleteTrade('${t.id}')" class="p-1 text-neutral-500 hover:text-rose-400 transition-colors">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        // Modal Functions
+        function openModal() {
+            document.getElementById('trade-form').reset();
+            document.getElementById('trade-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('trade-modal').classList.add('hidden');
+        }
+
+        function setSymbol(sym) {
+            document.getElementById('trade-symbol').value = sym;
+        }
+
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            const symbol = document.getElementById('trade-symbol').value.trim().toUpperCase();
+            const side = document.querySelector('input[name="trade-side"]:checked').value;
+            const pnl = parseFloat(document.getElementById('trade-pnl').value);
+            if (!symbol || isNaN(pnl)) return;
+
+            trades.push({
+                id: Date.now().toString(),
+                date: new Date().toISOString().split('T')[0],
+                symbol,
+                side,
+                pnl
+            });
+
+            saveData();
+            closeModal();
+            renderApp();
+        }
+
+        // Confirm Modal
+        function openConfirmModal(title, desc, cb) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-desc').textContent = desc;
+            pendingConfirmCallback = cb;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            pendingConfirmCallback = null;
+        }
+
+        document.getElementById('confirm-action-btn').addEventListener('click', () => {
+            if (pendingConfirmCallback) pendingConfirmCallback();
+            closeConfirmModal();
+        });
+
+        function confirmDeleteTrade(id) {
+            openConfirmModal('ลบรายการนี้?', 'ข้อมูลจะถูกลบออกจากนาฬิกา', () => {
+                trades = trades.filter(t => t.id !== id);
+                saveData();
+                renderApp();
+            });
+        }
+
+        function confirmClearAll() {
+            if (trades.length === 0) return;
+            openConfirmModal('ล้างประวัติทั้งหมด?', 'รายการเทรดทั้งหมดจะหายไป', () => {
+                trades = [];
+                saveData();
+                renderApp();
+            });
+        }
+
+        function loadSampleData() {
+            trades = [...sampleTrades];
+            saveData();
+            renderApp();
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // ระบบเปลี่ยนสีไฟ RGB รอบกรอบ (กดปุ่มเดียววนไปเรื่อยๆ)
+        const rgbModes = [
+            { name: 'Green', rgb: '16, 185, 129', dotClass: 'bg-emerald-400 shadow-[0_0_8px_#34d399]', mode: 'solid' },
+            { name: 'Cyan', rgb: '6, 182, 212', dotClass: 'bg-cyan-400 shadow-[0_0_8px_#22d3ee]', mode: 'solid' },
+            { name: 'Purple', rgb: '168, 85, 247', dotClass: 'bg-purple-400 shadow-[0_0_8px_#c084fc]', mode: 'solid' },
+            { name: 'Pink', rgb: '244, 63, 94', dotClass: 'bg-rose-400 shadow-[0_0_8px_#fb7185]', mode: 'solid' },
+            { name: 'Amber', rgb: '245, 158, 11', dotClass: 'bg-amber-400 shadow-[0_0_8px_#fbbf24]', mode: 'solid' },
+            { name: 'RGB', rgb: '', dotClass: 'bg-gradient-to-tr from-rose-500 via-emerald-400 to-blue-500 shadow-[0_0_8px_#a855f7]', mode: 'rainbow' },
+            { name: 'Off', rgb: '', dotClass: 'bg-neutral-600', mode: 'off' }
+        ];
+        let currentRgbIndex = 0;
+
+        function cycleRgbColor() {
+            currentRgbIndex = (currentRgbIndex + 1) % rgbModes.length;
+            const theme = rgbModes[currentRgbIndex];
+            const watchCase = document.getElementById('watch-case');
+            const rgbDot = document.getElementById('rgb-dot');
+            const rgbLabel = document.getElementById('rgb-label');
+
+            // ล้างคลาสแอนิเมชันเดิมออกก่อน
+            watchCase.classList.remove('watch-rgb-glow', 'watch-rgb-rainbow');
+
+            if (theme.mode === 'solid') {
+                document.documentElement.style.setProperty('--rgb-glow-color', theme.rgb);
+                watchCase.classList.add('watch-rgb-glow');
+            } else if (theme.mode === 'rainbow') {
+                watchCase.classList.add('watch-rgb-rainbow');
+            }
+
+            // อัปเดตสีจุดและข้อความบนปุ่ม
+            rgbDot.className = `w-2 h-2 rounded-full ${theme.dotClass}`;
+            rgbLabel.textContent = theme.name;
+        }
+    </script>
+</body>
+</html>
