@@ -2,8 +2,18 @@
 <html lang="th">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>TradeWatch - สมุดบันทึกการเทรดสไตล์สมาร์ทวอช</title>
+
+    <!-- PWA & Mobile App Meta Tags (สำหรับ GitHub Pages / ติดตั้งลงมือถือ) -->
+    <meta name="theme-color" content="#0a0a0a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="TradeWatch">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%230a0a0a'/%3E%3Ccircle cx='96' cy='96' r='62' fill='none' stroke='%23171717' stroke-width='16'/%3E%3Ccircle cx='96' cy='96' r='62' fill='none' stroke='%2334d399' stroke-width='16' stroke-linecap='round' stroke-dasharray='390' stroke-dashoffset='95' transform='rotate(-90 96 96)'/%3E%3Ctext x='96' y='108' text-anchor='middle' fill='%2334d399' font-family='sans-serif' font-weight='bold' font-size='44'%3E%24%3C/text%3E%3C/svg%3E">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%230a0a0a'/%3E%3Ccircle cx='96' cy='96' r='62' fill='none' stroke='%23171717' stroke-width='16'/%3E%3Ccircle cx='96' cy='96' r='62' fill='none' stroke='%2334d399' stroke-width='16' stroke-linecap='round' stroke-dasharray='390' stroke-dashoffset='95' transform='rotate(-90 96 96)'/%3E%3Ctext x='96' y='108' text-anchor='middle' fill='%2334d399' font-family='sans-serif' font-weight='bold' font-size='44'%3E%24%3C/text%3E%3C/svg%3E">
+
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Prompt & JetBrains Mono -->
@@ -91,6 +101,13 @@
 
         .watch-rgb-rainbow {
             animation: breathing-rainbow 6s ease-in-out infinite;
+        }
+
+        /* รองรับ Safe Area บนมือถือที่มีรอยบาก */
+        body {
+            padding-top: max(1rem, env(safe-area-inset-top));
+            padding-bottom: max(1rem, env(safe-area-inset-bottom));
+            overscroll-behavior-y: none;
         }
     </style>
 </head>
@@ -572,6 +589,56 @@
             rgbDot.className = `w-2 h-2 rounded-full ${theme.dotClass}`;
             rgbLabel.textContent = theme.name;
         }
+
+        // สร้าง Web App Manifest แบบ Inline (ไม่ต้องแยกไฟล์ manifest.json บน GitHub Pages)
+        (function setupInlinePWA() {
+            const svgIcon = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230a0a0a'/%3E%3Ccircle cx='256' cy='256' r='164' fill='none' stroke='%23171717' stroke-width='42'/%3E%3Ccircle cx='256' cy='256' r='164' fill='none' stroke='%2334d399' stroke-width='42' stroke-linecap='round' stroke-dasharray='1030' stroke-dashoffset='250' transform='rotate(-90 256 256)'/%3E%3Ctext x='256' y='288' text-anchor='middle' fill='%2334d399' font-family='sans-serif' font-weight='bold' font-size='120'%3E%24%3C/text%3E%3C/svg%3E";
+            const manifest = {
+                name: "TradeWatch - สมุดบันทึกการเทรด",
+                short_name: "TradeWatch",
+                description: "สมุดบันทึกการเทรดสไตล์สมาร์ทวอช พร้อมแดชบอร์ด PnL",
+                start_url: "./",
+                scope: "./",
+                display: "standalone",
+                orientation: "portrait",
+                background_color: "#0a0a0a",
+                theme_color: "#0a0a0a",
+                icons: [
+                    { src: svgIcon, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+                    { src: svgIcon, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+                ]
+            };
+
+            const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+            const manifestUrl = URL.createObjectURL(manifestBlob);
+            const link = document.createElement('link');
+            link.rel = 'manifest';
+            link.href = manifestUrl;
+            document.head.appendChild(link);
+
+            // ลงทะเบียน Service Worker เพื่อรองรับการติดตั้งและใช้งานแบบออฟไลน์
+            if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+                const swCode = `
+                    const CACHE_NAME = 'tradewatch-pwa-v1';
+                    self.addEventListener('install', (e) => {
+                        self.skipWaiting();
+                    });
+                    self.addEventListener('activate', (e) => {
+                        e.waitUntil(clients.claim());
+                    });
+                    self.addEventListener('fetch', (e) => {
+                        e.respondWith(
+                            fetch(e.request).catch(() => caches.match(e.request))
+                        );
+                    });
+                `;
+                const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                const swUrl = URL.createObjectURL(swBlob);
+                navigator.serviceWorker.register(swUrl).catch(() => {
+                    // ข้ามหากสภาพแวดล้อมไม่รองรับ Blob Service Worker
+                });
+            }
+        })();
     </script>
 </body>
 </html>
